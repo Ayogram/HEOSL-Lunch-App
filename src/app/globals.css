@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --color-heosl-50: #f0f4fb;
+  --color-heosl-100: #dde6f6;
+  --color-heosl-200: #c0d1ee;
+  --color-heosl-300: #93b0e2;
+  --color-heosl-400: #5f86d1;
+  --color-heosl-500: #3a60b3;
+  --color-heosl-600: #2c438a;
+  --color-heosl-700: #233672;
+  --color-heosl-800: #1b2a5a;
+  --color-heosl-900: #152147;
+  --color-heosl-950: #0d1530;
+  --color-heosl-charcoal: #3e464d;
+}
+
+:root {
+  --brand-navy: #2c438a;
+  --brand-navy-dark: #1b2a5a;
+  --brand-navy-light: #f0f4fb;
+  --brand-charcoal: #3e464d;
+  --surface-canvas: #e5ecf7;
+}
+
+body {
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, Helvetica, Arial, sans-serif;
+  color: #1e242b;
+  background-color: #e5ecf7;
+  min-height: 100vh;
+}
+
+/* HEOSL Heritage Navy wave strata backdrop inspired by the Heritage Energy logo */
+.forms-wave-bg {
+  background:
+    radial-gradient(circle at 10% 15%, rgba(44, 67, 138, 0.14), transparent 46%),
+    radial-gradient(circle at 90% 85%, rgba(27, 42, 90, 0.18), transparent 48%),
+    linear-gradient(160deg, #f3f6fc 0%, #e1e9f7 52%, #cedbf0 100%);
+  position: relative;
+}
+
+/* Clean custom scrollbars for Excel-style grid */
+.excel-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.excel-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+.excel-scroll::-webkit-scrollbar-thumb {
+  background: #93a7cc;
+  border-radius: 4px;
+}
+.excel-scroll::-webkit-scrollbar-thumb:hover {
+  background: #2c438a;
+}
+
+/* Dedicated clean Print / Save as PDF rules for the Digital Meal Pass */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-pass {
+    display: block !important;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
