@@ -135,6 +135,7 @@ export default function AdminDashboard() {
   const [bulkStaffText, setBulkStaffText] = useState("");
   const [bulkDefaultRole, setBulkDefaultRole] = useState<"staff" | "admin">("staff");
   const [bulkAdding, setBulkAdding] = useState(false);
+  const [extraAdminEmailInput, setExtraAdminEmailInput] = useState("");
 
   // Email log preview, Audit Archive (A–Z) filters & live origin
   const [selectedEmailId, setSelectedEmailId] = useState<string | null>(null);
@@ -2726,40 +2727,80 @@ export default function AdminDashboard() {
                           <td className="py-2.5 px-3.5">
                             {person.email.toLowerCase() ===
                             data.settings.adminEmail.toLowerCase() ? (
-                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800">
-                                Primary Admin
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                                  Primary Admin
+                                </span>
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Receives Mails ✓
+                                </span>
+                              </div>
                             ) : (
-                              <select
-                                value={person.role}
-                                onChange={async (e) => {
-                                  const nextRole = e.target.value as "staff" | "admin";
-                                  await fetch("/api/admin", {
-                                    method: "PATCH",
-                                    headers: {
-                                      "Content-Type": "application/json",
-                                    },
-                                    body: JSON.stringify({
-                                      action: "update_staff_role",
-                                      staff: { id: person.id, role: nextRole },
-                                    }),
-                                  });
-                                  await loadAdminData(true);
-                                  showToast(
-                                    nextRole === "admin"
-                                      ? `Granted /admin access to ${person.name}.`
-                                      : `Set ${person.name} to Staff booking access only.`
-                                  );
-                                }}
-                                className={`text-[11px] font-bold px-2 py-0.5 rounded border cursor-pointer ${
-                                  person.role === "admin"
-                                    ? "bg-amber-50 text-amber-800 border-amber-300"
-                                    : "bg-slate-50 text-slate-700 border-slate-200"
-                                }`}
-                              >
-                                <option value="staff">Staff (Book Only)</option>
-                                <option value="admin">Admin (/admin)</option>
-                              </select>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <select
+                                  value={person.role}
+                                  onChange={async (e) => {
+                                    const nextRole = e.target.value as "staff" | "admin";
+                                    await fetch("/api/admin", {
+                                      method: "PATCH",
+                                      headers: {
+                                        "Content-Type": "application/json",
+                                      },
+                                      body: JSON.stringify({
+                                        action: "update_staff_role",
+                                        staff: { id: person.id, role: nextRole },
+                                      }),
+                                    });
+                                    await loadAdminData(true);
+                                    showToast(
+                                      nextRole === "admin"
+                                        ? `Granted /admin access & admin mails to ${person.name}.`
+                                        : `Set ${person.name} to Staff booking access only.`
+                                    );
+                                  }}
+                                  className={`text-[11px] font-bold px-2 py-0.5 rounded border cursor-pointer ${
+                                    person.role === "admin"
+                                      ? "bg-amber-50 text-amber-800 border-amber-300"
+                                      : "bg-slate-50 text-slate-700 border-slate-200"
+                                  }`}
+                                >
+                                  <option value="staff">Staff (Book Only)</option>
+                                  <option value="admin">Admin (/admin)</option>
+                                </select>
+                                {person.role === "admin" && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await fetch("/api/admin", {
+                                        method: "PATCH",
+                                        headers: {
+                                          "Content-Type": "application/json",
+                                        },
+                                        body: JSON.stringify({
+                                          action: "toggle_admin_mail",
+                                          staff: { id: person.id },
+                                        }),
+                                      });
+                                      await loadAdminData(true);
+                                      showToast(
+                                        person.receiveAdminEmails === false
+                                          ? `${person.name} will now receive admin notification mails.`
+                                          : `Paused admin notification mails for ${person.name}.`
+                                      );
+                                    }}
+                                    title="Toggle whether this Admin receives booking alerts, tickets & vendor dispatch copies"
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded border transition cursor-pointer ${
+                                      person.receiveAdminEmails !== false
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                                        : "bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200"
+                                    }`}
+                                  >
+                                    {person.receiveAdminEmails !== false
+                                      ? "Mails ON ✓"
+                                      : "Mails OFF"}
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </td>
                           <td className="py-2.5 px-3.5 text-right">
@@ -2871,6 +2912,104 @@ export default function AdminDashboard() {
                       </button>
                     </div>
                   </div>
+                </div>
+
+                {/* Admin Email Notification Recipients Box */}
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                  <div>
+                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-heosl-600" />
+                      Admin Mail Recipients
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Everyone listed below receives new booking alerts, escalated
+                      tickets, and vendor Excel dispatch copies.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold">
+                      {data.settings.adminEmail} (Primary)
+                    </span>
+                    {data.staff
+                      .filter(
+                        (s) =>
+                          s.active &&
+                          s.role === "admin" &&
+                          s.receiveAdminEmails !== false &&
+                          s.email.toLowerCase() !==
+                            data.settings.adminEmail.toLowerCase()
+                      )
+                      .map((adm) => (
+                        <span
+                          key={adm.id}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-semibold"
+                        >
+                          {adm.email} (Admin)
+                        </span>
+                      ))}
+                    {(data.settings.extraAdminEmails || []).map((em) => (
+                      <span
+                        key={em}
+                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-heosl-50 border border-heosl-200 text-heosl-900 text-[11px] font-semibold"
+                      >
+                        {em}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch("/api/admin", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "remove_extra_admin_email",
+                                extraEmail: em,
+                              }),
+                            });
+                            await loadAdminData(true);
+                            showToast(`Removed ${em} from admin mail recipients.`);
+                          }}
+                          className="text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                          title="Remove recipient"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!extraAdminEmailInput.trim()) return;
+                      await fetch("/api/admin", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "add_extra_admin_email",
+                          extraEmail: extraAdminEmailInput.trim(),
+                        }),
+                      });
+                      setExtraAdminEmailInput("");
+                      await loadAdminData(true);
+                      showToast("Added extra email to receive admin notifications!");
+                    }}
+                    className="flex items-center gap-1.5 pt-1"
+                  >
+                    <input
+                      type="email"
+                      required
+                      value={extraAdminEmailInput}
+                      onChange={(e) => setExtraAdminEmailInput(e.target.value)}
+                      placeholder="Add extra admin mail (e.g., hr@heosl.com)"
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded-lg bg-heosl-600 hover:bg-heosl-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      + Add
+                    </button>
+                  </form>
                 </div>
 
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">

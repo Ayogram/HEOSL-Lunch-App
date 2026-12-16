@@ -99,6 +99,9 @@ export async function PATCH(request: NextRequest) {
         | "bulk_add_staff"
         | "toggle_staff"
         | "update_staff_role"
+        | "toggle_admin_mail"
+        | "add_extra_admin_email"
+        | "remove_extra_admin_email"
         | "remove_staff"
         | "upsert_vendor"
         | "toggle_vendor"
@@ -155,6 +158,7 @@ export async function PATCH(request: NextRequest) {
       vendorId?: string;
       targetDate?: string;
       onlyUnsent?: boolean;
+      extraEmail?: string;
     };
 
     if (body.action === "send_cutoff_summary") {
@@ -404,7 +408,28 @@ export async function PATCH(request: NextRequest) {
         const target = db.staff.find((s) => s.id === body.staff?.id);
         if (target && target.email.toLowerCase() !== db.settings.adminEmail.toLowerCase()) {
           target.role = body.staff.role;
+          if (body.staff.role === "admin") {
+            target.receiveAdminEmails = true;
+          }
         }
+      } else if (body.action === "toggle_admin_mail" && body.staff?.id) {
+        const target = db.staff.find((s) => s.id === body.staff?.id);
+        if (target && target.email.toLowerCase() !== db.settings.adminEmail.toLowerCase()) {
+          target.receiveAdminEmails = target.receiveAdminEmails === false ? true : false;
+        }
+      } else if (body.action === "add_extra_admin_email" && body.extraEmail) {
+        const clean = body.extraEmail.trim().toLowerCase();
+        if (clean.includes("@")) {
+          const current = db.settings.extraAdminEmails || [];
+          if (!current.includes(clean) && clean !== db.settings.adminEmail.toLowerCase()) {
+            db.settings.extraAdminEmails = [...current, clean];
+          }
+        }
+      } else if (body.action === "remove_extra_admin_email" && body.extraEmail) {
+        const clean = body.extraEmail.trim().toLowerCase();
+        db.settings.extraAdminEmails = (db.settings.extraAdminEmails || []).filter(
+          (e) => e.toLowerCase() !== clean
+        );
       } else if (body.action === "mark_read" && body.readCategory) {
         if (!db.adminReadState) {
           db.adminReadState = {

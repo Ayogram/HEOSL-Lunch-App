@@ -77,12 +77,42 @@ export function getEffectiveSmtpConfig(): SmtpSettings | null {
   return null;
 }
 
+export function getAdminNotificationRecipients(): string[] {
+  const db = readDb();
+  const seen = new Set<string>();
+  const list: string[] = [];
+
+  const add = (email?: string) => {
+    const clean = (email || "").trim().toLowerCase();
+    if (clean && clean.includes("@") && !seen.has(clean)) {
+      seen.add(clean);
+      list.push(clean);
+    }
+  };
+
+  add(db.settings.adminEmail);
+  for (const s of db.staff) {
+    if (s.active && s.role === "admin" && s.receiveAdminEmails !== false) {
+      add(s.email);
+    }
+  }
+  for (const extra of db.settings.extraAdminEmails || []) {
+    add(extra);
+  }
+  return list;
+}
+
 function mergeCcList(
   to: string,
   existingCc: string | undefined,
   alwaysCopy: string | undefined
 ): string | undefined {
-  const toLower = to.trim().toLowerCase();
+  const toSet = new Set(
+    to
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  );
   const list = new Set<string>();
   if (existingCc) {
     existingCc
@@ -90,12 +120,17 @@ function mergeCcList(
       .map((s) => s.trim())
       .filter(Boolean)
       .forEach((addr) => {
-        if (addr.toLowerCase() !== toLower) list.add(addr);
+        if (!toSet.has(addr.toLowerCase())) list.add(addr);
       });
   }
-  if (alwaysCopy && alwaysCopy.includes("@")) {
-    const clean = alwaysCopy.trim();
-    if (clean.toLowerCase() !== toLower) list.add(clean);
+  if (alwaysCopy) {
+    alwaysCopy
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.includes("@"))
+      .forEach((clean) => {
+        if (!toSet.has(clean.toLowerCase())) list.add(clean);
+      });
   }
   return list.size > 0 ? Array.from(list).join(", ") : undefined;
 }
@@ -397,8 +432,11 @@ export async function sendAdminOrderNotification(
     </div>
   `;
 
+  const allAdmins = getAdminNotificationRecipients();
+  const primaryTo = allAdmins.length > 0 ? allAdmins.join(", ") : adminEmail;
+
   return sendAndLogEmail({
-    to: adminEmail,
+    to: primaryTo,
     subject,
     type: "admin_notification",
     bodyText,
@@ -491,8 +529,11 @@ export async function sendTicketEscalationEmail(
     </div>
   `;
 
+  const allAdmins = getAdminNotificationRecipients();
+  const primaryTo = allAdmins.length > 0 ? allAdmins.join(", ") : adminEmail;
+
   return sendAndLogEmail({
-    to: adminEmail,
+    to: primaryTo,
     cc: ticket.staffEmail,
     subject,
     type: "ticket_escalation",
@@ -677,9 +718,12 @@ export async function sendVendorOrderExcelEmail(
     </div>
   `;
 
+  const allAdmins = getAdminNotificationRecipients();
+  const ccAdmins = allAdmins.length > 0 ? allAdmins.join(", ") : adminEmail;
+
   const emailLog = await sendAndLogEmail({
     to: vendor.email,
-    cc: adminEmail,
+    cc: ccAdmins,
     subject,
     type: "vendor_dispatch",
     bodyText: lines.join("\n"),

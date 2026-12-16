@@ -7,6 +7,7 @@ export interface StaffMember {
   department: string;
   role: UserRole;
   active: boolean;
+  receiveAdminEmails?: boolean;
   createdAt: string;
 }
 
@@ -136,6 +137,7 @@ export interface PortalSettings {
   companyName: string;
   portalTitle: string;
   adminEmail: string;
+  extraAdminEmails?: string[];
   instantEmailAlerts: boolean;
   allowDomainWildcard: boolean;
   allowedDomain: string;
