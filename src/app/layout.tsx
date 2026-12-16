@@ -5,6 +5,11 @@ export const metadata: Metadata = {
   title: "HEOSL Smart Lunch Portal — Weekly Office Meal Booking",
   description:
     "Heritage Energy Operational Services Limited (HEOSL) weekly office lunch portal across Ikookomi, 1303 Gourmet, Sweet Brown Kitchen, and Arc Kitchen.",
+  icons: {
+    icon: [{ url: "/favicon.png?v=2", type: "image/png", sizes: "128x128" }],
+    shortcut: ["/favicon.png?v=2"],
+    apple: ["/favicon.png?v=2"],
+  },
 };
 
 export default function RootLayout({
