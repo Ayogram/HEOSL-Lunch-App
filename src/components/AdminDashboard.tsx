@@ -1402,11 +1402,6 @@ export default function AdminDashboard() {
               badgeHighlight: true,
             },
             {
-              id: "audit",
-              label: "Audit Archive (A–Z)",
-              icon: Archive,
-            },
-            {
               id: "menu",
               label: "Weekly Menu & Vendors",
               icon: Utensils,
@@ -1429,6 +1424,11 @@ export default function AdminDashboard() {
               icon: Mail,
               badge: unreadEmailsCount > 0 ? unreadEmailsCount : undefined,
               badgeHighlight: true,
+            },
+            {
+              id: "audit",
+              label: "Audit Archive (A–Z)",
+              icon: Archive,
             },
           ].map((tab) => {
             const Icon = tab.icon;
