@@ -44,13 +44,6 @@ interface AvailableWeek {
   tag: string;
 }
 
-interface DirectoryPreview {
-  email: string;
-  name: string;
-  department: string;
-  role: string;
-}
-
 interface PublicSettings {
   companyName: string;
   portalTitle: string;
@@ -76,7 +69,6 @@ export default function WeeklyLunchPortal() {
     cutoffEnforcementEnabled: true,
     requireOtpLogin: false,
   });
-  const [directoryPreview, setDirectoryPreview] = useState<DirectoryPreview[]>([]);
 
   // Login form state
   const [emailInput, setEmailInput] = useState("");
@@ -128,8 +120,6 @@ export default function WeeklyLunchPortal() {
       const data = await res.json();
       setUser(data.user || null);
       if (data.publicSettings) setPublicSettings(data.publicSettings);
-      if (data.quickDirectoryPreview)
-        setDirectoryPreview(data.quickDirectoryPreview);
     } finally {
       setAuthLoading(false);
     }
@@ -580,33 +570,6 @@ export default function WeeklyLunchPortal() {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
-
-            {/* Quick directory buttons if staff directory has non-admin accounts */}
-            {directoryPreview.length > 0 && (
-              <div className="mt-5 pt-4 border-t border-slate-100">
-                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                  Quick Access
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {directoryPreview.slice(0, 4).map((person) => (
-                    <button
-                      key={person.email}
-                      type="button"
-                      disabled={loginBusy}
-                      onClick={() => handleLogin(person.email)}
-                      className="text-left px-3 py-2 rounded-xl border border-slate-200 hover:border-heosl-500 hover:bg-heosl-50/70 transition cursor-pointer"
-                    >
-                      <div className="text-xs font-semibold text-slate-900 truncate">
-                        {person.name}
-                      </div>
-                      <div className="text-[11px] text-slate-500 truncate">
-                        {person.email}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {/* Security Notice Footer matching Reference Card */}
             <div className="mt-6 bg-[#f7f9fc] border border-slate-200/80 rounded-xl px-3.5 py-3 flex items-start gap-2.5 text-[11px] text-slate-500 leading-relaxed">

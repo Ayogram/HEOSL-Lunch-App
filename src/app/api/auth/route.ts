@@ -25,15 +25,6 @@ export async function GET() {
       cutoffEnforcementEnabled: db.settings.cutoffEnforcementEnabled,
       requireOtpLogin: db.settings.requireOtpLogin,
     },
-    quickDirectoryPreview: db.staff
-      .filter((s) => s.active && s.role !== "admin")
-      .slice(0, 4)
-      .map((s) => ({
-        email: s.email,
-        name: s.name,
-        department: s.department,
-        role: s.role,
-      })),
   });
 }
 
