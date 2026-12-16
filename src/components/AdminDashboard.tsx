@@ -1476,20 +1476,6 @@ export default function AdminDashboard() {
         </div>
       ) : (
         <main className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-6 space-y-5">
-          {/* Permanent Cloud Storage Reminder (only visible on Vercel before Upstash Redis is connected) */}
-          {data.storageStatus?.isVercel && !data.storageStatus?.cloudDbConfigured && (
-            <div className="bg-amber-50 border-2 border-amber-300 rounded-xl px-4 py-3 flex items-start gap-2.5 text-xs text-amber-950 shadow-xs">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <strong>Connect Permanent Cloud Database in Vercel:</strong>{" "}
-                Vercel clears temporary server memory on each redeploy. Go to your
-                Vercel Project → <strong>Storage → Create Database → Upstash Redis (Free)</strong>{" "}
-                → Connect &amp; Redeploy so your weekly Live Excel Grid, Email Outbox,
-                and Audit Archive (A–Z) stay saved permanently.
-              </div>
-            </div>
-          )}
-
           {/* =================================================================
               TAB 1: LIVE EXCEL-STYLE ORDERS GRID (STAYS ALL ACTIVE WEEK MON–FRI)
              ================================================================= */}
