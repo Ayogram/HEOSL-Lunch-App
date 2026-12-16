@@ -221,8 +221,11 @@ export async function sendAndLogEmail(params: SendEmailParams): Promise<EmailLog
 
   await mutateDb((draft) => {
     draft.emailLogs.unshift(entry);
-    if (draft.emailLogs.length > 250) {
-      draft.emailLogs = draft.emailLogs.slice(0, 250);
+    // Keep permanent audit trail of all outbound emails (only strip bulky base64 from very old logs beyond 500 to stay fast)
+    if (draft.emailLogs.length > 500) {
+      for (let i = 500; i < draft.emailLogs.length; i++) {
+        draft.emailLogs[i].attachmentBase64 = undefined;
+      }
     }
   });
 

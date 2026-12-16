@@ -13,6 +13,7 @@ import {
 import * as XLSX from "xlsx";
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   ArrowUpDown,
   Bell,
@@ -38,7 +39,7 @@ import {
   HeritageStrataBackdrop,
   HeritageWaveDivider,
 } from "./HeritageGraphics";
-import { formatSlashDate, toLocalDateString } from "@/lib/dates";
+import { formatSlashDate, formatWeekLabel, toLocalDateString } from "@/lib/dates";
 import {
   buildDemarcatedMasterWorkbook,
   buildDemarcatedVendorWorkbook,
@@ -58,7 +59,7 @@ import {
   WeeklyMenu,
 } from "@/lib/types";
 
-type AdminTab = "orders" | "menu" | "tickets" | "staff" | "emails";
+type AdminTab = "orders" | "audit" | "menu" | "tickets" | "staff" | "emails";
 
 interface AdminPayload {
   settings: PortalSettings;
@@ -73,6 +74,10 @@ interface AdminPayload {
     hasPassword: boolean;
   };
   activeWeekStart?: string;
+  storageStatus?: {
+    isVercel: boolean;
+    cloudDbConfigured: boolean;
+  };
   staff: StaffMember[];
   vendors: Vendor[];
   weeklyMenus: WeeklyMenu[];
@@ -131,11 +136,19 @@ export default function AdminDashboard() {
   const [bulkDefaultRole, setBulkDefaultRole] = useState<"staff" | "admin">("staff");
   const [bulkAdding, setBulkAdding] = useState(false);
 
-  // Email log preview & live origin
+  // Email log preview, Audit Archive (A–Z) filters & live origin
   const [selectedEmailId, setSelectedEmailId] = useState<string | null>(null);
   const [originUrl, setOriginUrl] = useState<string>("");
-  const [showPastWeeks, setShowPastWeeks] = useState(false);
   const [resendingEmailId, setResendingEmailId] = useState<string | null>(null);
+
+  // Dedicated Audit Archive (A-Z) state
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditSort, setAuditSort] = useState<
+    "az" | "za" | "newest" | "oldest" | "vendor_az"
+  >("az");
+  const [auditWeekFilter, setAuditWeekFilter] = useState("ALL");
+  const [auditVendorFilter, setAuditVendorFilter] = useState("ALL");
+  const [auditDeptFilter, setAuditDeptFilter] = useState("ALL");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -297,7 +310,8 @@ export default function AdminDashboard() {
     }
   };
 
-  // Filtered active orders for Excel Grid (Current workweek by default; Cancelled excluded)
+  // Live Excel Grid stays strictly scoped to the full active Monday–Friday week
+  // (automatically rolls over fresh next Monday; all historical weeks live permanently in Audit Archive A–Z)
   const currentWeekStart = data?.activeWeekStart || "";
 
   const filteredOrders = useMemo(() => {
@@ -305,8 +319,7 @@ export default function AdminDashboard() {
     const q = searchQuery.trim().toLowerCase();
     return data.orders.filter((o) => {
       if (o.status === "Cancelled") return false;
-      if (!showPastWeeks && currentWeekStart && o.weekStart < currentWeekStart)
-        return false;
+      if (currentWeekStart && o.weekStart !== currentWeekStart) return false;
       if (onlyUnsentFilter && o.sentToVendorAt) return false;
       if (dayFilter !== "ALL" && o.date !== dayFilter && o.dayName !== dayFilter)
         return false;
@@ -323,27 +336,26 @@ export default function AdminDashboard() {
     dayFilter,
     vendorFilter,
     onlyUnsentFilter,
-    showPastWeeks,
     currentWeekStart,
   ]);
 
-  // All unsent orders for the current workweek (or all weeks if toggled), grouped Mon -> Fri
+  // All unsent orders for the active week, grouped Mon -> Fri
   const unsentOrdersAll = useMemo(() => {
     if (!data) return [];
     return data.orders.filter(
       (o) =>
         o.status !== "Cancelled" &&
         !o.sentToVendorAt &&
-        (showPastWeeks || !currentWeekStart || o.weekStart >= currentWeekStart)
+        (!currentWeekStart || o.weekStart === currentWeekStart)
     );
-  }, [data, showPastWeeks, currentWeekStart]);
+  }, [data, currentWeekStart]);
 
   const unsentByDayGroups = useMemo(
     () => groupOrdersMonToFri(unsentOrdersAll),
     [unsentOrdersAll]
   );
 
-  // Auto-sorted Orders by Vendor for the currently selected date filter (tracks total + unsent counts)
+  // Auto-sorted Orders by Vendor for the active week (tracks total + unsent counts)
   const vendorSortedOrders = useMemo(() => {
     const map = new Map<
       string,
@@ -362,8 +374,7 @@ export default function AdminDashboard() {
     if (!data) return map;
     for (const o of data.orders) {
       if (o.status === "Cancelled") continue;
-      if (!showPastWeeks && currentWeekStart && o.weekStart < currentWeekStart)
-        continue;
+      if (currentWeekStart && o.weekStart !== currentWeekStart) continue;
       if (dayFilter !== "ALL" && o.date !== dayFilter && o.dayName !== dayFilter)
         continue;
       if (!map.has(o.vendorName)) {
@@ -381,7 +392,140 @@ export default function AdminDashboard() {
       entry.meals.set(o.mealName, (entry.meals.get(o.mealName) || 0) + 1);
     }
     return map;
-  }, [data, dayFilter, showPastWeeks, currentWeekStart]);
+  }, [data, dayFilter, currentWeekStart]);
+
+  // Dedicated Audit Archive (A–Z) across ALL weeks ever recorded
+  const auditMeta = useMemo(() => {
+    if (!data) return { weeks: [] as string[], depts: [] as string[] };
+    const weeks = Array.from(
+      new Set(data.orders.map((o) => o.weekStart).filter(Boolean))
+    ).sort((a, b) => b.localeCompare(a));
+    const depts = Array.from(
+      new Set(data.orders.map((o) => o.department).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b));
+    return { weeks, depts };
+  }, [data]);
+
+  const auditedOrders = useMemo(() => {
+    if (!data) return [];
+    const q = auditSearch.trim().toLowerCase();
+    const list = data.orders.filter((o) => {
+      if (auditWeekFilter !== "ALL" && o.weekStart !== auditWeekFilter)
+        return false;
+      if (auditVendorFilter !== "ALL" && o.vendorName !== auditVendorFilter)
+        return false;
+      if (auditDeptFilter !== "ALL" && o.department !== auditDeptFilter)
+        return false;
+      if (q) {
+        const hay = `${o.staffName} ${o.staffEmail} ${o.department} ${o.vendorName} ${o.mealName} ${o.dayName} ${o.date} ${o.bookingGroupId}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (auditSort === "az") {
+        return (
+          a.staffName.localeCompare(b.staffName) ||
+          a.date.localeCompare(b.date)
+        );
+      }
+      if (auditSort === "za") {
+        return (
+          b.staffName.localeCompare(a.staffName) ||
+          b.date.localeCompare(a.date)
+        );
+      }
+      if (auditSort === "newest") {
+        return b.submittedAt.localeCompare(a.submittedAt);
+      }
+      if (auditSort === "oldest") {
+        return a.submittedAt.localeCompare(b.submittedAt);
+      }
+      return (
+        a.vendorName.localeCompare(b.vendorName) ||
+        a.staffName.localeCompare(b.staffName)
+      );
+    });
+  }, [
+    data,
+    auditSearch,
+    auditWeekFilter,
+    auditVendorFilter,
+    auditDeptFilter,
+    auditSort,
+  ]);
+
+  const exportAuditLedger = (format: "xlsx" | "csv") => {
+    const rows = auditedOrders.map((o, idx) => ({
+      "#": idx + 1,
+      "Staff Name": o.staffName,
+      Email: o.staffEmail,
+      Department: o.department,
+      Week: formatWeekLabel(o.weekStart),
+      Day: o.dayName,
+      Date: formatSlashDate(o.date),
+      Vendor: o.vendorName,
+      "Selected Meal": o.mealName,
+      "Booking Ref": o.bookingGroupId,
+      "Order State": o.status === "Cancelled" ? "Cancelled" : "Active",
+      "Dispatched to Vendor": o.sentToVendorAt
+        ? new Date(o.sentToVendorAt).toLocaleString()
+        : "Not Sent Yet",
+      "Submitted At": new Date(o.submittedAt).toLocaleString(),
+    }));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(
+        rows.length > 0 ? rows : [{ Note: "No audit records matching filter" }]
+      ),
+      "Full A-Z Audit Ledger"
+    );
+
+    if (format === "xlsx") {
+      // Sheet 2: A–Z Staff Summary for Finance / HR Auditing
+      const byStaff = new Map<
+        string,
+        { name: string; email: string; department: string; totalMeals: number }
+      >();
+      for (const o of auditedOrders) {
+        if (o.status === "Cancelled") continue;
+        const key = o.staffEmail.toLowerCase();
+        const curr = byStaff.get(key) || {
+          name: o.staffName,
+          email: o.staffEmail,
+          department: o.department,
+          totalMeals: 0,
+        };
+        curr.totalMeals += 1;
+        byStaff.set(key, curr);
+      }
+      const staffSummaryRows = Array.from(byStaff.values())
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((s, idx) => ({
+          "#": idx + 1,
+          "Staff Name (A–Z)": s.name,
+          Email: s.email,
+          Department: s.department,
+          "Total Meals Ordered": s.totalMeals,
+        }));
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          staffSummaryRows.length > 0
+            ? staffSummaryRows
+            : [{ Note: "No active staff totals" }]
+        ),
+        "Staff Totals (A-Z)"
+      );
+    }
+
+    const stamp = toLocalDateString(new Date());
+    XLSX.writeFile(wb, `HEOSL-Lunch-Audit-A-Z-${stamp}.${format}`);
+    showToast(`Exported ${rows.length} audited records as .${format}`);
+  };
 
   // Unique dates for day filter dropdown
   const availableOrderDates = useMemo(() => {
@@ -1258,6 +1402,11 @@ export default function AdminDashboard() {
               badgeHighlight: true,
             },
             {
+              id: "audit",
+              label: "Audit Archive (A–Z)",
+              icon: Archive,
+            },
+            {
               id: "menu",
               label: "Weekly Menu & Vendors",
               icon: Utensils,
@@ -1327,11 +1476,48 @@ export default function AdminDashboard() {
         </div>
       ) : (
         <main className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-6 space-y-5">
+          {/* Permanent Cloud Storage Reminder (only visible on Vercel before Upstash Redis is connected) */}
+          {data.storageStatus?.isVercel && !data.storageStatus?.cloudDbConfigured && (
+            <div className="bg-amber-50 border-2 border-amber-300 rounded-xl px-4 py-3 flex items-start gap-2.5 text-xs text-amber-950 shadow-xs">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <strong>Connect Permanent Cloud Database in Vercel:</strong>{" "}
+                Vercel clears temporary server memory on each redeploy. Go to your
+                Vercel Project → <strong>Storage → Create Database → Upstash Redis (Free)</strong>{" "}
+                → Connect &amp; Redeploy so your weekly Live Excel Grid, Email Outbox,
+                and Audit Archive (A–Z) stay saved permanently.
+              </div>
+            </div>
+          )}
+
           {/* =================================================================
-              TAB 1: LIVE EXCEL-STYLE ORDERS GRID & VENDOR PREP COUNTERS
+              TAB 1: LIVE EXCEL-STYLE ORDERS GRID (STAYS ALL ACTIVE WEEK MON–FRI)
              ================================================================= */}
           {activeTab === "orders" && (
             <>
+              {/* Active Workweek Retention Bar */}
+              {currentWeekStart && (
+                <div className="bg-white/95 border border-heosl-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs">
+                  <div className="flex items-center gap-2 text-heosl-900 font-semibold">
+                    <FileSpreadsheet className="w-4 h-4 text-heosl-600" />
+                    Active Week Grid:{" "}
+                    <span className="font-bold text-heosl-700">
+                      {formatWeekLabel(currentWeekStart)}
+                    </span>
+                    <span className="text-slate-500 font-normal hidden sm:inline">
+                      • Stays populated Mon–Fri and resets automatically next Monday
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("audit")}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-heosl-600 hover:text-heosl-900 cursor-pointer"
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                    Open Full Audit Archive (A–Z) →
+                  </button>
+                </div>
+              )}
               {/* LIVE UNSENT ORDERS REMINDER BANNER (Per-Day Quick Send + Unsent Highlighting) */}
               {unsentOrdersAll.length > 0 ? (
                 <section className="bg-amber-50 border-2 border-amber-300 rounded-xl p-4 shadow-xs space-y-3">
@@ -1639,16 +1825,6 @@ export default function AdminDashboard() {
                         </option>
                       ))}
                     </select>
-
-                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={showPastWeeks}
-                        onChange={(e) => setShowPastWeeks(e.target.checked)}
-                        className="accent-heosl-600"
-                      />
-                      Past Weeks
-                    </label>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -1772,7 +1948,304 @@ export default function AdminDashboard() {
           )}
 
           {/* =================================================================
-              TAB 2: WEEKLY MENU UPLOADER & VENDOR CUTOFF RULES
+              TAB 2: FULL HISTORICAL AUDIT ARCHIVE (A–Z)
+             ================================================================= */}
+          {activeTab === "audit" && (
+            <section className="space-y-4">
+              {/* Audit KPI Summary Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Total Audited Orders
+                  </div>
+                  <div className="text-3xl font-extrabold text-heosl-700 mt-1">
+                    {auditedOrders.length}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Of {data.orders.length} all-time records
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Unique Staff (A–Z)
+                  </div>
+                  <div className="text-3xl font-extrabold text-heosl-700 mt-1">
+                    {
+                      new Set(
+                        auditedOrders.map((o) => o.staffEmail.toLowerCase())
+                      ).size
+                    }
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Distinct staff accounts
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Weeks Archived
+                  </div>
+                  <div className="text-3xl font-extrabold text-heosl-700 mt-1">
+                    {auditMeta.weeks.length}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Full multi-week retention
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Dispatched to Vendors
+                  </div>
+                  <div className="text-3xl font-extrabold text-emerald-700 mt-1">
+                    {auditedOrders.filter((o) => Boolean(o.sentToVendorAt)).length}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Confirmed vendor Excel dispatches
+                  </div>
+                </div>
+              </div>
+
+              {/* Audit Filter, A–Z Sort & Export Card */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="bg-heosl-50/70 border-b border-slate-200 px-4 py-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-bold text-heosl-900 flex items-center gap-2">
+                        <Archive className="w-4 h-4 text-heosl-600" />
+                        Complete Lunch Orders Audit Archive (A–Z)
+                      </h2>
+                      <p className="text-xs text-slate-600">
+                        Permanent ledger of all orders across every week for
+                        finance, HR, and vendor reconciliation.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => exportAuditLedger("csv")}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-semibold cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 text-slate-600" />
+                        Audit .CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => exportAuditLedger("xlsx")}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-heosl-600 hover:bg-heosl-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                        Export Full A–Z Audit (.xlsx)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[200px] max-w-xs">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={auditSearch}
+                        onChange={(e) => setAuditSearch(e.target.value)}
+                        placeholder="Search name, email, meal, ref..."
+                        className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-heosl-600"
+                      />
+                    </div>
+
+                    <select
+                      value={auditSort}
+                      onChange={(e) =>
+                        setAuditSort(
+                          e.target.value as
+                            | "az"
+                            | "za"
+                            | "newest"
+                            | "oldest"
+                            | "vendor_az"
+                        )
+                      }
+                      className="px-2.5 py-1.5 rounded-lg border border-heosl-300 bg-white text-xs font-bold text-heosl-900"
+                    >
+                      <option value="az">Sort: Staff Name (A → Z)</option>
+                      <option value="za">Sort: Staff Name (Z → A)</option>
+                      <option value="newest">Sort: Newest First</option>
+                      <option value="oldest">Sort: Oldest First</option>
+                      <option value="vendor_az">Sort: Vendor (A → Z)</option>
+                    </select>
+
+                    <select
+                      value={auditWeekFilter}
+                      onChange={(e) => setAuditWeekFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700"
+                    >
+                      <option value="ALL">All Weeks (Full History)</option>
+                      {auditMeta.weeks.map((wk) => (
+                        <option key={wk} value={wk}>
+                          Week: {formatWeekLabel(wk)}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={auditVendorFilter}
+                      onChange={(e) => setAuditVendorFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700"
+                    >
+                      <option value="ALL">All Vendors</option>
+                      {data.vendors.map((v) => (
+                        <option key={v.id} value={v.name}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={auditDeptFilter}
+                      onChange={(e) => setAuditDeptFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700"
+                    >
+                      <option value="ALL">All Departments</option>
+                      {auditMeta.depts.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Full A–Z Audit Table */}
+                <div className="excel-scroll overflow-x-auto max-h-[620px]">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 border-b-2 border-slate-300">
+                      <tr>
+                        <th className="w-10 px-2.5 py-2.5 text-center font-mono text-[11px] border-r border-slate-200 bg-slate-200/70">
+                          #
+                        </th>
+                        <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] border-r border-slate-200 whitespace-nowrap">
+                          Staff Name (A–Z)
+                        </th>
+                        <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] border-r border-slate-200 whitespace-nowrap">
+                          Email
+                        </th>
+                        <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] border-r border-slate-200 whitespace-nowrap">
+                          Department
+                        </th>
+                        <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] border-r border-slate-200 whitespace-nowrap">
+                          Day &amp; Date
+                        </th>
+                        <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] border-r border-slate-200 whitespace-nowrap">
+                          Vendor
+                        </th>
+                        <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] border-r border-slate-200">
+                          Selected Meal
+                        </th>
+                        <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] border-r border-slate-200 whitespace-nowrap">
+                          Submitted At
+                        </th>
+                        <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
+                          Audit / Dispatch
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {auditedOrders.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={9}
+                            className="py-12 text-center text-slate-500"
+                          >
+                            No historical orders recorded yet. Every booking
+                            submitted across all weeks will be archived here
+                            permanently from A–Z.
+                          </td>
+                        </tr>
+                      ) : (
+                        auditedOrders.map((ord, idx) => (
+                          <tr
+                            key={ord.id}
+                            className={`hover:bg-heosl-50/50 transition ${
+                              ord.status === "Cancelled"
+                                ? "bg-rose-50/40 text-slate-400"
+                                : idx % 2 === 0
+                                  ? "bg-white"
+                                  : "bg-slate-50/50"
+                            }`}
+                          >
+                            <td className="px-2.5 py-2.5 text-center font-mono text-[11px] text-slate-400 border-r border-slate-200 bg-slate-50">
+                              {idx + 1}
+                            </td>
+                            <td className="px-3 py-2.5 font-semibold text-slate-900 border-r border-slate-200/80 whitespace-nowrap">
+                              {ord.staffName}
+                              <div className="font-mono text-[10px] text-slate-400 font-normal">
+                                {ord.bookingGroupId}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5 text-slate-600 border-r border-slate-200/80 whitespace-nowrap">
+                              {ord.staffEmail}
+                            </td>
+                            <td className="px-3 py-2.5 text-slate-600 border-r border-slate-200/80 whitespace-nowrap">
+                              {ord.department}
+                            </td>
+                            <td className="px-3 py-2.5 border-r border-slate-200/80 whitespace-nowrap">
+                              <strong className="text-slate-900">
+                                {ord.dayName.slice(0, 3)}
+                              </strong>{" "}
+                              <span className="text-slate-500">
+                                {formatSlashDate(ord.date)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 border-r border-slate-200/80 whitespace-nowrap">
+                              <span className="inline-block px-2 py-0.5 rounded bg-heosl-50 text-heosl-800 border border-heosl-200 text-[11px] font-bold">
+                                {ord.vendorName}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 border-r border-slate-200/80 min-w-[220px]">
+                              {ord.mealName}
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 border-r border-slate-200/80 whitespace-nowrap">
+                              {new Date(ord.submittedAt).toLocaleString([], {
+                                month: "short",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap">
+                              {ord.status === "Cancelled" ? (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700">
+                                  Cancelled
+                                </span>
+                              ) : ord.sentToVendorAt ? (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Sent ✓
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                                  Pending Dispatch
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="bg-slate-50 border-t border-slate-200 px-4 py-2 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>
+                    Showing <strong>{auditedOrders.length}</strong> audited order
+                    {auditedOrders.length === 1 ? "" : "s"}
+                  </span>
+                  <span>
+                    Permanent A–Z Audit Archive • Retained across all weeks
+                  </span>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* =================================================================
+              TAB 3: WEEKLY MENU UPLOADER & VENDOR CUTOFF RULES
              ================================================================= */}
           {activeTab === "menu" && activeWeekObj && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

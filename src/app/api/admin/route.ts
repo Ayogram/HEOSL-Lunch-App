@@ -6,7 +6,13 @@ import {
   getActiveWeekStart,
   toLocalDateString,
 } from "@/lib/dates";
-import { formatNameFromEmail, mutateDb, readDb, syncDbFromCloud } from "@/lib/db";
+import {
+  formatNameFromEmail,
+  isCloudDbConfigured,
+  mutateDb,
+  readDb,
+  syncDbFromCloud,
+} from "@/lib/db";
 import {
   getEffectiveSmtpConfig,
   resendEmailLogToLiveInbox,
@@ -54,6 +60,10 @@ export async function GET() {
       hasPassword: Boolean(db.settings.smtp?.pass || process.env.SMTP_PASS),
     },
     activeWeekStart: getActiveWeekStart(),
+    storageStatus: {
+      isVercel: Boolean(process.env.VERCEL),
+      cloudDbConfigured: isCloudDbConfigured(),
+    },
     staff: db.staff,
     vendors: [...db.vendors].sort((a, b) => a.sortOrder - b.sortOrder),
     weeklyMenus: [...db.weeklyMenus].sort((a, b) =>
