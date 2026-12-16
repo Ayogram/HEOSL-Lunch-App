@@ -1939,7 +1939,7 @@ export default function AdminDashboard() {
           {activeTab === "audit" && (
             <section className="space-y-4">
               {/* Audit KPI Summary Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     Total Audited Orders
@@ -1949,32 +1949,6 @@ export default function AdminDashboard() {
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
                     Of {data.orders.length} all-time records
-                  </div>
-                </div>
-                <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Unique Staff (A–Z)
-                  </div>
-                  <div className="text-3xl font-extrabold text-heosl-700 mt-1">
-                    {
-                      new Set(
-                        auditedOrders.map((o) => o.staffEmail.toLowerCase())
-                      ).size
-                    }
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    Distinct staff accounts
-                  </div>
-                </div>
-                <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Weeks Archived
-                  </div>
-                  <div className="text-3xl font-extrabold text-heosl-700 mt-1">
-                    {auditMeta.weeks.length}
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    Full multi-week retention
                   </div>
                 </div>
                 <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
