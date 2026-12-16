@@ -1,6 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { neon } from "@neondatabase/serverless";
 import { addDays, getActiveWeekStart } from "./dates";
 import { buildDefaultWeeklyMenu, createInitialDatabase } from "./seed";
 import { DatabaseSchema, WeeklyMenu } from "./types";
@@ -15,6 +16,17 @@ export function getDataDir(): string {
 }
 
 const DB_KEY = "heosl:smart-lunch:db:v1";
+const NEON_ROW_ID = "primary";
+
+function getNeonUrl(): string | null {
+  const url =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.NEON_DATABASE_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    "";
+  return url.trim() || null;
+}
 
 function getKvConfig(): { url: string; token: string } | null {
   const url =
@@ -34,10 +46,11 @@ function getKvConfig(): { url: string; token: string } | null {
 }
 
 export function isCloudDbConfigured(): boolean {
-  return Boolean(getKvConfig());
+  return Boolean(getNeonUrl() || getKvConfig());
 }
 
 let memoryCache: DatabaseSchema | null = null;
+let neonTableReady = false;
 let writeQueue: Promise<void> = Promise.resolve();
 
 function getDbPath(): string {
@@ -113,6 +126,57 @@ function writeDbSync(data: DatabaseSchema) {
   }
 }
 
+async function ensureNeonTable(neonUrl: string) {
+  if (neonTableReady) return;
+  const sql = neon(neonUrl);
+  await sql`
+    CREATE TABLE IF NOT EXISTS heosl_lunch_state (
+      id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  neonTableReady = true;
+}
+
+async function pullFromNeon(): Promise<DatabaseSchema | null> {
+  const neonUrl = getNeonUrl();
+  if (!neonUrl) return null;
+  try {
+    await ensureNeonTable(neonUrl);
+    const sql = neon(neonUrl);
+    const rows = (await sql`
+      SELECT payload FROM heosl_lunch_state WHERE id = ${NEON_ROW_ID} LIMIT 1
+    `) as Array<{ payload: DatabaseSchema | string }>;
+    if (!rows || rows.length === 0) return null;
+    const raw = rows[0].payload;
+    return typeof raw === "string"
+      ? (JSON.parse(raw) as DatabaseSchema)
+      : (raw as DatabaseSchema);
+  } catch (err) {
+    console.error("[HEOSL DB] Neon read error:", err);
+    return null;
+  }
+}
+
+async function pushToNeon(data: DatabaseSchema): Promise<void> {
+  const neonUrl = getNeonUrl();
+  if (!neonUrl) return;
+  try {
+    await ensureNeonTable(neonUrl);
+    const sql = neon(neonUrl);
+    const serialized = JSON.stringify(data);
+    await sql`
+      INSERT INTO heosl_lunch_state (id, payload, updated_at)
+      VALUES (${NEON_ROW_ID}, ${serialized}::jsonb, NOW())
+      ON CONFLICT (id)
+      DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
+    `;
+  } catch (err) {
+    console.error("[HEOSL DB] Neon write error:", err);
+  }
+}
+
 async function pullFromKv(): Promise<DatabaseSchema | null> {
   const kv = getKvConfig();
   if (!kv) return null;
@@ -148,12 +212,26 @@ async function pushToKv(data: DatabaseSchema): Promise<void> {
 }
 
 /**
- * Syncs the latest database state from Vercel KV / Upstash Redis if configured.
- * Call at the top of API routes so serverless lambdas always read fresh data.
+ * Syncs the latest database state from Neon PostgreSQL (or Vercel KV / Upstash Redis)
+ * if configured, so Vercel serverless functions always read fresh persistent data.
  */
 export async function syncDbFromCloud(): Promise<DatabaseSchema> {
-  const kv = getKvConfig();
-  if (kv) {
+  // 1. Primary Cloud DB: Neon PostgreSQL (DATABASE_URL / POSTGRES_URL)
+  if (getNeonUrl()) {
+    const remote = await pullFromNeon();
+    if (remote) {
+      const { db, mutated } = normalizeDb(remote);
+      writeDbSync(db);
+      if (mutated) await pushToNeon(db);
+      return db;
+    }
+    const initial = readDb();
+    await pushToNeon(initial);
+    return initial;
+  }
+
+  // 2. Alternative Cloud DB: Upstash Redis / Vercel KV
+  if (getKvConfig()) {
     const remote = await pullFromKv();
     if (remote) {
       const { db, mutated } = normalizeDb(remote);
@@ -165,6 +243,8 @@ export async function syncDbFromCloud(): Promise<DatabaseSchema> {
     await pushToKv(local);
     return local;
   }
+
+  // 3. Local disk fallback
   return readDb();
 }
 
@@ -196,8 +276,8 @@ export function readDb(): DatabaseSchema {
 }
 
 /**
- * Serializes mutations through a write queue and persists both locally (/tmp or data/)
- * and to Vercel KV / Upstash Redis when configured.
+ * Serializes mutations through a write queue and persists locally AND to
+ * Neon PostgreSQL (or Upstash Redis) when configured.
  */
 export async function mutateDb<T>(
   mutator: (db: DatabaseSchema) => T | Promise<T>
@@ -207,7 +287,11 @@ export async function mutateDb<T>(
     const db = await syncDbFromCloud();
     result = await mutator(db);
     writeDbSync(db);
-    await pushToKv(db);
+    if (getNeonUrl()) {
+      await pushToNeon(db);
+    } else if (getKvConfig()) {
+      await pushToKv(db);
+    }
   };
   const next = writeQueue.then(run, run);
   writeQueue = next.then(
