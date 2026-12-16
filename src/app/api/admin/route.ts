@@ -31,10 +31,12 @@ export async function GET() {
     ...db.settings,
     smtp: undefined,
   };
-  const lightEmailLogs = db.emailLogs.map((e) => ({
-    ...e,
-    attachmentBase64: undefined,
-  }));
+  const lightEmailLogs = db.emailLogs
+    .filter((e) => e.type !== "user_receipt" && e.type !== "otp")
+    .map((e) => ({
+      ...e,
+      attachmentBase64: undefined,
+    }));
 
   return NextResponse.json({
     settings: safeSettings,

@@ -105,8 +105,12 @@ export async function sendAndLogEmail(params: SendEmailParams): Promise<EmailLog
   const smtp = getEffectiveSmtpConfig();
   const fromAddress =
     smtp?.from || process.env.SMTP_FROM || "HEOSL Smart Lunch <lunch@heosl.com>";
-  const alwaysCopy =
-    smtp?.alwaysCopyInboxEmail || db.settings.smtp?.alwaysCopyInboxEmail;
+  // Only copy the admin inbox on operational/admin emails — never on private staff receipts or OTPs
+  const shouldCopyAdminInbox =
+    params.type !== "user_receipt" && params.type !== "otp";
+  const alwaysCopy = shouldCopyAdminInbox
+    ? smtp?.alwaysCopyInboxEmail || db.settings.smtp?.alwaysCopyInboxEmail
+    : undefined;
   const finalCc = mergeCcList(params.to, params.cc, alwaysCopy);
 
   // Persist Excel/file attachment to disk + compact base64 so downloads work reliably on Vercel serverless
