@@ -27,12 +27,17 @@ import {
   Search,
   Send,
   Settings,
+  ShieldCheck,
   Ticket,
   Trash2,
   Upload,
   Users,
   Utensils,
 } from "lucide-react";
+import {
+  HeritageStrataBackdrop,
+  HeritageWaveDivider,
+} from "./HeritageGraphics";
 import { formatSlashDate, toLocalDateString } from "@/lib/dates";
 import {
   buildDemarcatedMasterWorkbook,
@@ -957,70 +962,143 @@ export default function AdminDashboard() {
   // Loading state
   if (!authChecked) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center">
-        <div className="text-sm text-slate-600 font-medium">
+      <div className="heritage-navy-surface min-h-screen flex items-center justify-center p-6 overflow-hidden">
+        <HeritageStrataBackdrop className="absolute inset-0 w-full h-full" opacity={0.12} />
+        <div className="relative z-10 bg-white/95 rounded-2xl shadow-2xl px-7 py-5 flex items-center gap-3 text-sm text-heosl-800 font-semibold">
+          <div className="w-4 h-4 border-2 border-heosl-600 border-t-transparent rounded-full animate-spin" />
           Checking administrator credentials...
         </div>
       </div>
     );
   }
 
-  // Protected Admin Gate
+  // Protected Flagship Split-Screen Admin Sign-In Gate
   if (!user || user.role !== "admin") {
     return (
-      <div className="forms-wave-bg min-h-screen flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-heosl-200 overflow-hidden">
-          <div className="h-2.5 bg-gradient-to-r from-heosl-800 via-heosl-600 to-heosl-500" />
-          <div className="p-7 space-y-5">
-            <div className="flex items-center gap-3.5 pb-4 border-b border-slate-100">
-              <div className="bg-white rounded-xl p-1.5 border border-heosl-100 shadow-xs shrink-0">
-                <img
-                  src="/heosl-logo.jpg"
-                  alt="Heritage HEOSL Logo"
-                  className="h-12 w-auto object-contain"
-                />
+      <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12">
+        {/* Left Brand Hero Panel */}
+        <section className="heritage-navy-surface lg:col-span-7 text-white px-7 py-10 sm:px-12 lg:px-14 lg:py-12 flex flex-col justify-between overflow-hidden">
+          <HeritageStrataBackdrop
+            className="absolute inset-0 w-full h-full"
+            opacity={0.14}
+          />
+
+          <div className="relative z-10">
+            <div className="inline-block bg-white rounded-xl p-2.5 shadow-lg">
+              <img
+                src="/heosl-logo.jpg"
+                alt="HERITAGE HEOSL Logo"
+                className="h-16 sm:h-20 w-auto object-contain"
+              />
+            </div>
+          </div>
+
+          <div className="relative z-10 my-10 lg:my-0 max-w-xl">
+            <div className="text-[11px] font-bold uppercase tracking-[0.22em] text-blue-200/90 mb-3">
+              CORPORATE LUNCH OPERATIONS
+            </div>
+            <h1 className="font-heritage text-3xl sm:text-4xl lg:text-[42px] font-bold leading-[1.15] text-white">
+              Lunch Operations &amp;
+              <br />
+              Dispatch for HERITAGE
+            </h1>
+
+            <HeritageWaveDivider
+              color="#FFFFFF"
+              width={230}
+              split
+              className="my-5 opacity-85"
+            />
+
+            <p className="text-sm sm:text-[15px] text-blue-100/90 leading-relaxed max-w-lg">
+              Manage weekly partner kitchen menus, monitor live Excel-style
+              bookings, auto-sort Mon–Fri vendor sheets without exposing staff
+              emails, and resolve escalated staff requests from one executive
+              workspace.
+            </p>
+          </div>
+
+          <div className="relative z-10 pt-6 border-t border-white/15 grid grid-cols-3 gap-4 max-w-xl">
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-white">
+                Mon–Fri Excel
               </div>
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-heosl-600">
-                  Admin Backend
-                </div>
-                <h1 className="text-xl font-bold text-[#3E464D]">
-                  HEOSL Lunch Operations
-                </h1>
+              <div className="text-[11px] text-blue-200/80 mt-0.5 leading-snug">
+                Demarcated privacy-safe vendor sheets
               </div>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              This dedicated Admin Backend is separate from the Staff Booking link
-              and is restricted to <strong>olivia.ibelo@heosl.com</strong> and
-              colleagues assigned <strong>Admin</strong> access.
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-white">
+                Live Auto-Sync
+              </div>
+              <div className="text-[11px] text-blue-200/80 mt-0.5 leading-snug">
+                Instant alerts &amp; unsent order reminders
+              </div>
+            </div>
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-white">
+                Direct Dispatch
+              </div>
+              <div className="text-[11px] text-blue-200/80 mt-0.5 leading-snug">
+                1-click Excel emails straight to kitchens
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Clean Alabaster Admin Sign-In Card */}
+        <section className="lg:col-span-5 bg-[#f6f8fc] flex flex-col items-center justify-center p-6 sm:p-10">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-[0_18px_50px_rgba(20,33,77,0.09)] border border-slate-200/80 p-7 sm:p-9">
+            <h2 className="font-heritage text-2xl font-bold text-slate-900">
+              Admin Sign In
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
+              Sign in with your authorized HERITAGE (HEOSL) administrator
+              account.
             </p>
-            <form onSubmit={handleAdminSignIn} className="space-y-3">
+
+            <HeritageWaveDivider color="#1D306C" width={140} className="my-4" />
+
+            <form onSubmit={handleAdminSignIn} className="space-y-4 mt-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Admin Company Email
+                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600 mb-1.5">
+                  ADMIN WORK EMAIL
                 </label>
-                <input
-                  type="email"
-                  required
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-heosl-600"
-                />
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-heosl-600/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="olivia.ibelo@heosl.com"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-heosl-200 bg-[#ebf0fa] text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-heosl-600 transition"
+                  />
+                </div>
               </div>
               {loginError && (
-                <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
                   {loginError}
                 </div>
               )}
               <button
                 type="submit"
                 disabled={loggingIn}
-                className="w-full py-2.5 rounded-xl bg-heosl-700 hover:bg-heosl-900 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+                className="w-full py-3 rounded-xl bg-heosl-600 hover:bg-heosl-800 text-white text-sm font-semibold shadow-md transition cursor-pointer"
               >
                 {loggingIn ? "Signing in..." : "Sign In to Admin Portal"}
               </button>
             </form>
-            <div className="pt-2 border-t border-slate-100 text-center">
+
+            <div className="mt-6 bg-[#f7f9fc] border border-slate-200/80 rounded-xl px-3.5 py-3 flex items-start gap-2.5 text-[11px] text-slate-500 leading-relaxed">
+              <ShieldCheck className="w-4 h-4 text-heosl-600 shrink-0 mt-0.5" />
+              <span>
+                Restricted to <strong>olivia.ibelo@heosl.com</strong> and
+                colleagues assigned <strong>Admin</strong> privileges.
+              </span>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-slate-100 text-center">
               <Link
                 href="/book"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-heosl-600 hover:text-heosl-900"
@@ -1030,7 +1108,7 @@ export default function AdminDashboard() {
               </Link>
             </div>
           </div>
-        </div>
+        </section>
       </div>
     );
   }
@@ -1072,32 +1150,36 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#eef2f9] pb-16">
-      {/* Top Admin Command Header with Official HEOSL Logo & Prominent Notification Toggle */}
-      <header className="sticky top-0 z-30 bg-heosl-900 text-white border-b border-heosl-800 shadow-md">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <div className="heritage-app-canvas min-h-screen pb-16">
+      {/* Top Executive Heritage Navy Command Header with Subsurface Strata */}
+      <header className="sticky top-0 z-30 heritage-navy-surface text-white border-b border-heosl-800 shadow-lg overflow-hidden">
+        <HeritageStrataBackdrop
+          className="absolute inset-0 w-full h-full"
+          opacity={0.1}
+        />
+        <div className="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
-              href="/"
-              className="p-2 rounded-lg bg-heosl-800 hover:bg-heosl-700 text-heosl-100 hover:text-white transition"
-              title="Back to Staff Weekly Booking Portal"
+              href="/book"
+              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-blue-100 hover:text-white transition"
+              title="Open Staff Weekly Booking Portal"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div className="bg-white rounded-lg px-2 py-1 shadow-xs shrink-0">
+            <div className="bg-white rounded-lg px-2 py-1 shadow-sm shrink-0">
               <img
                 src="/heosl-logo.jpg"
-                alt="Heritage HEOSL Logo"
+                alt="HERITAGE HEOSL Logo"
                 className="h-8 w-auto object-contain"
               />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight">
-                  HEOSL Lunch Admin Sheet
+                <h1 className="font-heritage text-lg font-bold tracking-tight">
+                  HERITAGE Lunch Operations
                 </h1>
               </div>
-              <p className="text-[11px] text-heosl-200">
+              <p className="text-[11px] text-blue-200">
                 Signed in as{" "}
                 <span className="text-white font-semibold">
                   {user.email}
@@ -1166,7 +1248,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Navigation Tabs Bar (badges show UNREAD counts; clear when read & recount on new arrivals) */}
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 flex items-center gap-0.5 overflow-x-auto border-t border-heosl-800">
+        <div className="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-6 flex items-center gap-0.5 overflow-x-auto border-t border-white/15">
           {[
             {
               id: "orders",

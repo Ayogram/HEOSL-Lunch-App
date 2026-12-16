@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { formatSlashDate } from "@/lib/dates";
 import { LunchOrder, SessionUser } from "@/lib/types";
+import { HeritageStrataBackdrop } from "./HeritageGraphics";
 
 interface MealPassReceiptProps {
   user: SessionUser;
@@ -98,10 +99,11 @@ export default function MealPassReceipt({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto print:static print:bg-white print:p-0">
       <div className="print-only-pass relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-heosl-200 overflow-hidden my-8 print:my-0 print:rounded-none">
-        {/* Top HEOSL Heritage Navy header with official logo */}
-        <div className="bg-gradient-to-r from-heosl-800 via-heosl-600 to-heosl-700 text-white px-6 py-5 flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="bg-white rounded-xl p-1.5 shadow-sm shrink-0">
+        {/* Top HEOSL Heritage Navy header with official logo & seismic strata */}
+        <div className="heritage-navy-surface text-white px-6 py-5 flex items-start justify-between gap-4 overflow-hidden">
+          <HeritageStrataBackdrop className="absolute inset-0 w-full h-full" opacity={0.12} />
+          <div className="relative z-10 flex items-start gap-3.5">
+            <div className="bg-white rounded-xl p-1.5 shadow-md shrink-0">
               <img
                 src="/heosl-logo.jpg"
                 alt="Heritage HEOSL Logo"
@@ -109,14 +111,14 @@ export default function MealPassReceipt({
               />
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider bg-white/15 px-2.5 py-0.5 rounded-full mb-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-0.5 rounded-full mb-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Confirmed Weekly Meal Pass
               </div>
-              <h2 className="text-xl font-bold tracking-tight">
-                HEOSL Office Lunch Receipt
+              <h2 className="font-heritage text-xl font-bold tracking-tight">
+                HERITAGE Office Lunch Receipt
               </h2>
-              <p className="text-heosl-100 text-sm mt-0.5 flex items-center gap-1.5">
+              <p className="text-blue-200 text-sm mt-0.5 flex items-center gap-1.5">
                 <CalendarDays className="w-4 h-4" />
                 {weekLabel}
               </p>
@@ -125,7 +127,7 @@ export default function MealPassReceipt({
           <button
             onClick={onClose}
             aria-label="Close receipt"
-            className="no-print p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition"
+            className="relative z-10 no-print p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition"
           >
             <X className="w-5 h-5" />
           </button>

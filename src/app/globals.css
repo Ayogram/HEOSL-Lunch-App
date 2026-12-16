@@ -6,37 +6,53 @@
   --color-heosl-200: #c0d1ee;
   --color-heosl-300: #93b0e2;
   --color-heosl-400: #5f86d1;
-  --color-heosl-500: #3a60b3;
-  --color-heosl-600: #2c438a;
-  --color-heosl-700: #233672;
-  --color-heosl-800: #1b2a5a;
-  --color-heosl-900: #152147;
-  --color-heosl-950: #0d1530;
+  --color-heosl-500: #33509e;
+  --color-heosl-600: #1d306c;
+  --color-heosl-700: #18285c;
+  --color-heosl-800: #14214d;
+  --color-heosl-900: #101b3f;
+  --color-heosl-950: #0b132e;
   --color-heosl-charcoal: #3e464d;
 }
 
 :root {
-  --brand-navy: #2c438a;
-  --brand-navy-dark: #1b2a5a;
-  --brand-navy-light: #f0f4fb;
+  --brand-navy: #1d306c;
+  --brand-navy-deep: #14214d;
+  --brand-navy-light: #eef2fa;
   --brand-charcoal: #3e464d;
-  --surface-canvas: #e5ecf7;
+  --surface-canvas: #f4f6fb;
 }
 
 body {
   font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, Helvetica, Arial, sans-serif;
-  color: #1e242b;
-  background-color: #e5ecf7;
+  color: #1c222b;
+  background-color: #f4f6fb;
   min-height: 100vh;
 }
 
-/* HEOSL Heritage Navy wave strata backdrop inspired by the Heritage Energy logo */
-.forms-wave-bg {
+/* Editorial Heritage Serif heading utility matching the corporate identity */
+.font-heritage {
+  font-family: Georgia, "Cambria", "Times New Roman", Times, serif;
+  letter-spacing: -0.015em;
+}
+
+/* Executive Heritage Navy hero panel background */
+.heritage-navy-surface {
   background:
-    radial-gradient(circle at 10% 15%, rgba(44, 67, 138, 0.14), transparent 46%),
-    radial-gradient(circle at 90% 85%, rgba(27, 42, 90, 0.18), transparent 48%),
-    linear-gradient(160deg, #f3f6fc 0%, #e1e9f7 52%, #cedbf0 100%);
+    radial-gradient(circle at 82% 18%, rgba(77, 114, 206, 0.24), transparent 48%),
+    radial-gradient(circle at 12% 88%, rgba(16, 27, 63, 0.65), transparent 55%),
+    linear-gradient(150deg, #1d306c 0%, #17275c 52%, #111e4a 100%);
   position: relative;
+}
+
+/* Subtle executive light architectural strata canvas inside the authenticated app */
+.heritage-app-canvas {
+  background-color: #f3f5fa;
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(29, 48, 108, 0.06), transparent 36%),
+    radial-gradient(circle at 100% 100%, rgba(29, 48, 108, 0.07), transparent 40%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='260' viewBox='0 0 900 260' fill='none'%3E%3Cpath d='M0 62 Q225 46 450 62 T900 62' stroke='%231d306c' stroke-opacity='0.045' stroke-width='1.5'/%3E%3Cpath d='M0 78 Q225 62 450 78 T900 78' stroke='%231d306c' stroke-opacity='0.035' stroke-width='1.2'/%3E%3Cpath d='M0 185 H320 M355 185 H900' stroke='%231d306c' stroke-opacity='0.04' stroke-width='6'/%3E%3Cpath d='M0 218 H320 M355 218 H900' stroke='%231d306c' stroke-opacity='0.03' stroke-width='9'/%3E%3C/svg%3E");
+  background-size: auto, auto, 900px 260px;
 }
 
 /* Clean custom scrollbars for Excel-style grid */
@@ -52,7 +68,7 @@ body {
   border-radius: 4px;
 }
 .excel-scroll::-webkit-scrollbar-thumb:hover {
-  background: #2c438a;
+  background: #1d306c;
 }
 
 /* Dedicated clean Print / Save as PDF rules for the Digital Meal Pass */
