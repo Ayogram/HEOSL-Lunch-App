@@ -6,7 +6,7 @@ import {
   getActiveWeekStart,
   toLocalDateString,
 } from "@/lib/dates";
-import { formatNameFromEmail, mutateDb, readDb } from "@/lib/db";
+import { formatNameFromEmail, mutateDb, readDb, syncDbFromCloud } from "@/lib/db";
 import {
   getEffectiveSmtpConfig,
   resendEmailLogToLiveInbox,
@@ -25,12 +25,16 @@ export async function GET() {
     );
   }
 
-  const db = readDb();
+  const db = await syncDbFromCloud();
   const effectiveSmtp = getEffectiveSmtpConfig();
   const safeSettings = {
     ...db.settings,
     smtp: undefined,
   };
+  const lightEmailLogs = db.emailLogs.map((e) => ({
+    ...e,
+    attachmentBase64: undefined,
+  }));
 
   return NextResponse.json({
     settings: safeSettings,
@@ -55,7 +59,7 @@ export async function GET() {
     ),
     orders: db.orders,
     tickets: db.tickets,
-    emailLogs: db.emailLogs,
+    emailLogs: lightEmailLogs,
     adminReadState: db.adminReadState || {
       lastSeenOrdersAt: new Date(0).toISOString(),
       readTicketIds: [],

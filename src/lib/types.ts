@@ -109,6 +109,7 @@ export interface EmailLog {
   bodyHtml: string;
   attachmentFilename?: string;
   attachmentStoredName?: string;
+  attachmentBase64?: string;
   messageId?: string;
   deliveryStatus: "sent_smtp" | "logged_local_preview" | "failed";
   error?: string;

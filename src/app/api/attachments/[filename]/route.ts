@@ -1,6 +1,7 @@
 import fs from "fs";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { syncDbFromCloud } from "@/lib/db";
 import { getAttachmentPath } from "@/lib/email";
 
 export async function GET(
@@ -14,19 +15,29 @@ export async function GET(
 
   const { filename } = await context.params;
   const filePath = getAttachmentPath(filename);
+  const downloadName = filename.replace(/^\d+-/, "");
 
-  if (!fs.existsSync(filePath)) {
+  let buf: Buffer | null = null;
+  if (fs.existsSync(filePath)) {
+    buf = fs.readFileSync(filePath);
+  } else {
+    const db = await syncDbFromCloud();
+    const matched = db.emailLogs.find(
+      (e) => e.attachmentStoredName === filename && e.attachmentBase64
+    );
+    if (matched?.attachmentBase64) {
+      buf = Buffer.from(matched.attachmentBase64, "base64");
+    }
+  }
+
+  if (!buf) {
     return NextResponse.json(
       { error: "Attachment file not found." },
       { status: 404 }
     );
   }
 
-  const buf = fs.readFileSync(filePath);
-  // Strip leading timestamp prefix for a clean download name
-  const downloadName = filename.replace(/^\d+-/, "");
-
-  return new NextResponse(buf, {
+  return new NextResponse(new Uint8Array(buf), {
     status: 200,
     headers: {
       "Content-Type":

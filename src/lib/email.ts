@@ -3,27 +3,27 @@ import path from "path";
 import nodemailer from "nodemailer";
 import * as XLSX from "xlsx";
 import { formatSlashDate } from "./dates";
-import { mutateDb, readDb } from "./db";
+import { getDataDir, mutateDb, readDb } from "./db";
 import { EmailLog, EmailType, LunchOrder, SmtpSettings, SupportTicket, Vendor } from "./types";
 import {
   buildDemarcatedVendorWorkbook,
   groupOrdersMonToFri,
 } from "./vendor-excel";
 
-const ATTACHMENTS_DIR = path.join(
-  process.env.DATA_DIR || path.join(process.cwd(), "data"),
-  "attachments"
-);
+function getAttachmentsDir(): string {
+  return path.join(getDataDir(), "attachments");
+}
 
 function ensureAttachmentsDir() {
-  if (!fs.existsSync(ATTACHMENTS_DIR)) {
-    fs.mkdirSync(ATTACHMENTS_DIR, { recursive: true });
+  const dir = getAttachmentsDir();
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
 }
 
 export function getAttachmentPath(storedName: string): string {
   const safe = path.basename(storedName).replace(/[^a-zA-Z0-9._-]/g, "_");
-  return path.join(ATTACHMENTS_DIR, safe);
+  return path.join(getAttachmentsDir(), safe);
 }
 
 interface EmailAttachment {
@@ -109,17 +109,23 @@ export async function sendAndLogEmail(params: SendEmailParams): Promise<EmailLog
     smtp?.alwaysCopyInboxEmail || db.settings.smtp?.alwaysCopyInboxEmail;
   const finalCc = mergeCcList(params.to, params.cc, alwaysCopy);
 
-  // Persist Excel/file attachment to disk so it is downloadable & re-sendable anytime
+  // Persist Excel/file attachment to disk + compact base64 so downloads work reliably on Vercel serverless
   let attachmentStoredName: string | undefined;
+  let attachmentBase64: string | undefined;
   const primaryAttachment = params.attachments?.[0];
   if (primaryAttachment) {
-    ensureAttachmentsDir();
     const safeName = `${Date.now()}-${primaryAttachment.filename.replace(
       /[^a-zA-Z0-9._-]/g,
       "_"
     )}`;
-    fs.writeFileSync(getAttachmentPath(safeName), primaryAttachment.content);
+    try {
+      ensureAttachmentsDir();
+      fs.writeFileSync(getAttachmentPath(safeName), primaryAttachment.content);
+    } catch {
+      // Non-fatal on restricted filesystems; base64 backup handles downloads
+    }
     attachmentStoredName = safeName;
+    attachmentBase64 = primaryAttachment.content.toString("base64");
   }
 
   let deliveryStatus: EmailLog["deliveryStatus"] = "logged_local_preview";
@@ -202,6 +208,7 @@ export async function sendAndLogEmail(params: SendEmailParams): Promise<EmailLog
     bodyHtml: params.bodyHtml,
     attachmentFilename: primaryAttachment?.filename,
     attachmentStoredName,
+    attachmentBase64,
     messageId,
     deliveryStatus,
     error: errorMsg,
@@ -242,6 +249,13 @@ export async function resendEmailLogToLiveInbox(emailLogId: string): Promise<Ema
       attachments.push({
         filename: target.attachmentFilename,
         content: fs.readFileSync(filePath),
+        contentType:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+    } else if (target.attachmentBase64) {
+      attachments.push({
+        filename: target.attachmentFilename,
+        content: Buffer.from(target.attachmentBase64, "base64"),
         contentType:
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });

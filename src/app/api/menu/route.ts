@@ -8,7 +8,7 @@ import {
   inferDietaryTags,
   inferProteinTag,
 } from "@/lib/dates";
-import { getOrCreateWeekMenu, mutateDb, readDb } from "@/lib/db";
+import { getOrCreateWeekMenu, mutateDb, syncDbFromCloud } from "@/lib/db";
 import { DayMenu, MealOption } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const activeWeek = getActiveWeekStart();
   const weekStart = requestedWeek || activeWeek;
 
-  const db = readDb();
+  const db = await syncDbFromCloud();
   const weekMenu =
     db.weeklyMenus.find((w) => w.weekStart === weekStart) ||
     db.weeklyMenus.find((w) => w.weekStart === activeWeek) ||

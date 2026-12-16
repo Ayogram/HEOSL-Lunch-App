@@ -5,7 +5,7 @@ import {
   runLunchSupportAgent,
 } from "@/lib/ai-agent";
 import { getSessionUser } from "@/lib/auth";
-import { mutateDb, readDb } from "@/lib/db";
+import { mutateDb, syncDbFromCloud } from "@/lib/db";
 import { TicketPriority, TicketStatus } from "@/lib/types";
 
 export async function GET() {
@@ -13,7 +13,7 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
   }
-  const db = readDb();
+  const db = await syncDbFromCloud();
   const tickets =
     user.role === "admin"
       ? db.tickets
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
         orderId: body.orderId,
       });
 
-      const db = readDb();
+      const db = await syncDbFromCloud();
       return NextResponse.json({
         ok: true,
         ticket,

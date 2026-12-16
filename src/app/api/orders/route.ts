@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { evaluateVendorCutoff } from "@/lib/dates";
-import { mutateDb, readDb } from "@/lib/db";
+import { mutateDb, syncDbFromCloud } from "@/lib/db";
 import {
   sendAdminOrderNotification,
   sendUserReceiptEmail,
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   const scope = searchParams.get("scope");
   const weekStart = searchParams.get("weekStart");
 
-  const db = readDb();
+  const db = await syncDbFromCloud();
   let orders = db.orders;
 
   if (scope !== "all" || user.role !== "admin") {
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       seenDates.add(sel.date);
     }
 
-    const dbSnapshot = readDb();
+    const dbSnapshot = await syncDbFromCloud();
     const weekMenu = dbSnapshot.weeklyMenus.find(
       (w) => w.weekStart === body.weekStart
     );
@@ -228,7 +228,7 @@ export async function PATCH(request: NextRequest) {
     };
 
     if (body.action === "email_receipt") {
-      const db = readDb();
+      const db = await syncDbFromCloud();
       const targetOrders = db.orders
         .filter(
           (o) =>
@@ -258,7 +258,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (body.action === "cancel_own" && body.orderId) {
-      const db = readDb();
+      const db = await syncDbFromCloud();
       const order = db.orders.find((o) => o.id === body.orderId);
       if (!order) {
         return NextResponse.json({ error: "Order not found." }, { status: 404 });

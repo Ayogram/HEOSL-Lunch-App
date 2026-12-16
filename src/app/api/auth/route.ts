@@ -5,13 +5,13 @@ import {
   isValidCompanyEmail,
   setSessionCookie,
 } from "@/lib/auth";
-import { formatNameFromEmail, mutateDb, readDb } from "@/lib/db";
+import { formatNameFromEmail, mutateDb, syncDbFromCloud } from "@/lib/db";
 import { sendAndLogEmail } from "@/lib/email";
 import { SessionUser, StaffMember } from "@/lib/types";
 
 export async function GET() {
   const user = await getSessionUser();
-  const db = readDb();
+  const db = await syncDbFromCloud();
 
   return NextResponse.json({
     user,
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const db = readDb();
+    const db = await syncDbFromCloud();
     const existing = db.staff.find((s) => s.email.toLowerCase() === email);
     const domainMatches = isValidCompanyEmail(email, db.settings.allowedDomain);
 

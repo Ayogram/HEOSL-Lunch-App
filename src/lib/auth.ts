@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
-import { readDb } from "./db";
+import { syncDbFromCloud } from "./db";
 import { SessionUser } from "./types";
 
 const SESSION_COOKIE = "heosl_lunch_session";
@@ -58,7 +58,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!decoded) return null;
 
   // Refresh role/status from database so admin revocations apply immediately
-  const db = readDb();
+  const db = await syncDbFromCloud();
   const staff = db.staff.find(
     (s) => s.email.toLowerCase() === decoded.email.toLowerCase()
   );
