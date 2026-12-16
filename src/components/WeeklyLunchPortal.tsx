@@ -446,8 +446,7 @@ export default function WeeklyLunchPortal() {
             <p className="text-sm sm:text-[15px] text-blue-100/90 leading-relaxed max-w-lg">
               Select your on-site office days Monday through Friday and reserve
               meals across Ikookomi, 1303 Gourmet, Sweet Brown Kitchen, and Arc
-              Kitchen — with automatic 8:30 AM cutoffs, instant printable meal
-              passes, and built-in Gemini AI support.
+              Kitchen.
             </p>
           </div>
 
