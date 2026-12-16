@@ -157,8 +157,9 @@ export async function sendAndLogEmail(params: SendEmailParams): Promise<EmailLog
         html: params.bodyHtml,
         attachments: params.attachments?.map((a) => ({
           filename: a.filename,
-          content: a.content,
+          content: Buffer.from(a.content),
           contentType: a.contentType,
+          contentDisposition: "attachment" as const,
         })),
       });
       deliveryStatus = "sent_smtp";
@@ -298,8 +299,9 @@ export async function resendEmailLogToLiveInbox(emailLogId: string): Promise<Ema
         html: target.bodyHtml,
         attachments: attachments.map((a) => ({
           filename: a.filename,
-          content: a.content,
+          content: Buffer.from(a.content),
           contentType: a.contentType,
+          contentDisposition: "attachment" as const,
         })),
       });
       deliveryStatus = "sent_smtp";
@@ -420,7 +422,7 @@ export async function sendUserReceiptEmail(
     `Here is your confirmed HEOSL Weekly Lunch Meal Pass for ${weekLabel}:`,
     ...lines,
     ``,
-    `Need to change or cancel a meal before the vendor cutoff (5:00 PM for 1303 Gourmet, 6:00 PM for other kitchens)? Open the Lunch Portal anytime or ask the built-in AI Assistant.`,
+    `Need to change or cancel a meal before the 8:30 AM meal-morning cutoff (booking window: 4:00 PM prior evening – 8:30 AM morning)? Open the Lunch Portal anytime or ask the built-in AI Assistant.`,
   ].join("\n");
 
   const bodyHtml = `
@@ -432,7 +434,7 @@ export async function sendUserReceiptEmail(
       <div style="padding:20px 24px;">
         <p style="margin:0 0 10px;color:#0f172a;">Hi <strong>${staffName}</strong>, your weekly lunch selections are confirmed:</p>
         ${buildOrdersTableHtml(orders)}
-        <p style="margin:18px 0 0;font-size:12px;color:#64748b;">Reminder: 1303 Gourmet closes at 5:00 PM; Ikookomi, Sweet Brown Kitchen, and Arc Kitchen close at 6:00 PM.</p>
+        <p style="margin:18px 0 0;font-size:12px;color:#64748b;">Reminder: Booking runs from 4:00 PM the evening before until 8:30 AM on the meal morning.</p>
       </div>
     </div>
   `;
@@ -583,7 +585,8 @@ export async function sendVendorOrderExcelEmail(
     orders,
     isUpdateSupplement
   );
-  const xlsxBuffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  const rawXlsx = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+  const xlsxBuffer = Buffer.from(rawXlsx);
   const safeVendorSlug = vendor.name.replace(/[^A-Z0-9]+/gi, "-");
   const safeDateSlug = dateScopeLabel.replace(/[^A-Z0-9-]+/gi, "_");
   const suffix = isUpdateSupplement ? "-UPDATE" : "";
@@ -666,6 +669,9 @@ export async function sendVendorOrderExcelEmail(
         <p style="margin:4px 0 0;font-size:13px;opacity:0.9;">${dateScopeLabel} • ${totalCount} Order${totalCount === 1 ? "" : "s"} (Demarcated Mon – Fri) • Excel Attached (${filename})</p>
       </div>
       <div style="padding:20px 24px;">
+        <div style="margin-bottom:14px;padding:10px 14px;background:#f0f4fb;border:1px solid #c0d1ee;border-radius:8px;font-size:12px;color:#1b2a5a;">
+          <strong>Excel File Attached:</strong> <code>${filename}</code> — Sorted &amp; demarcated Monday to Friday (Name, Day, Date, Vendor, Selected Meal).
+        </div>
         ${sectionsHtml}
       </div>
     </div>
